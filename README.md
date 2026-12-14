@@ -202,6 +202,10 @@ console.log('Queued events:', getQueueSize());
 | `persistEvents` | boolean | `false` | Save events to AsyncStorage for offline |
 | `debug` | boolean | `false` | Enable console logging |
 
+`disabled` is read once by `initUmami`. Later `initUmami` calls are ignored, so it cannot be toggled at runtime (e.g. as a user opt-out). With `debug: true`, a disabled client logs the events it skips instead of sending them.
+
+Values in the `app.json` plugin config are static, so `disabled: __DEV__` only works when the full config is passed to `initUmami` in code. Alternatively, set it in `app.config.js` as a boolean, e.g. `disabled: process.env.UMAMI_DISABLED === 'true'`.
+
 ## How It Works
 
 1. **Event Queueing**: Events are added to an in-memory queue
