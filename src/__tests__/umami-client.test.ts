@@ -295,6 +295,33 @@ describe('UmamiClient', () => {
 
       await expect(client.trackEvent('/home')).resolves.toBeUndefined();
     });
+
+    it('should log skipped events when debug is enabled', async () => {
+      const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await client.init({ ...mockConfig, disabled: true, debug: true });
+      await client.trackEvent('/home');
+      await client.trackEvent('/about', { eventName: 'click' });
+
+      expect(consoleSpy).toHaveBeenCalledWith('[expo-umami]', 'Umami client initialized (disabled)');
+      expect(consoleSpy).toHaveBeenCalledWith('[expo-umami]', 'Skipping event (disabled): /home');
+      expect(consoleSpy).toHaveBeenCalledWith('[expo-umami]', 'Skipping event (disabled): /about (click)');
+      expect(global.fetch).not.toHaveBeenCalled();
+      expect(client.getQueueSize()).toBe(0);
+
+      consoleSpy.mockRestore();
+    });
+
+    it('should not log skipped events when debug is disabled', async () => {
+      const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await client.init({ ...mockConfig, disabled: true });
+      await client.trackEvent('/home');
+
+      expect(consoleSpy).not.toHaveBeenCalled();
+
+      consoleSpy.mockRestore();
+    });
   });
 
   describe('queue management', () => {
