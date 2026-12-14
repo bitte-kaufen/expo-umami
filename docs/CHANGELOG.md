@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.3.0] - 2026-12-14
 
 ### Added
 - `disabled` config option to skip all event queueing and network requests (useful for development builds)
