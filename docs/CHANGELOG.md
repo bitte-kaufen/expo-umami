@@ -6,9 +6,6 @@
 - `disabled` config option to skip all event queueing and network requests (useful for development builds)
 - With `debug: true`, a disabled client logs the events it skips
 
-### Fixed
-- Removed the doubled `[expo-umami]` prefix from the disabled init log line
-
 ## [0.2.6] - 2025-12-13
 
 ### Changed

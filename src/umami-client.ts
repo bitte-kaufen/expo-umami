@@ -88,15 +88,15 @@ export class UmamiClient {
   }
 
   async trackEvent(url: string, options: TrackEventOptions = {}): Promise<void> {
-    if (!this.config) {
-      throw new Error('[expo-umami] Client not initialized. Call init() first.');
-    }
-
     const eventLabel = `${url}${options.eventName ? ` (${options.eventName})` : ''}`;
 
     if (this.isDisabled()) {
       this.log(`Skipping event (disabled): ${eventLabel}`);
       return;
+    }
+
+    if (!this.config || !this.eventQueue) {
+      throw new Error('[expo-umami] Client not initialized. Call init() first.');
     }
 
     // Ensure URL starts with /
@@ -118,8 +118,7 @@ export class UmamiClient {
 
     this.log(`Tracking event: ${eventLabel}`, payload);
 
-    // The queue exists whenever the client is initialized and not disabled.
-    await this.eventQueue?.enqueue(payload);
+    await this.eventQueue.enqueue(payload);
   }
 
   async flush(): Promise<void> {
