@@ -1,17 +1,27 @@
 documentation:
-  - "docs/**/*"
-  - "**/*.md"
+  - changed-files:
+      - any-glob-to-any-file:
+          - "docs/**/*"
+          - "**/*.md"
 
 tests:
-  - "src/__tests__/**/*"
-  - "**/*.test.ts"
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/__tests__/**/*"
+          - "**/*.test.ts"
 
 dependencies:
-  - "package.json"
-  - "yarn.lock"
+  - changed-files:
+      - any-glob-to-any-file:
+          - "package.json"
+          - "yarn.lock"
 
 ci:
-  - ".github/**/*"
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/**/*"
 
 plugin:
-  - "plugin/**/*"
+  - changed-files:
+      - any-glob-to-any-file:
+          - "plugin/**/*"

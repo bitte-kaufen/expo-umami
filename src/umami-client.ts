@@ -46,8 +46,14 @@ export class UmamiClient {
       batchInterval: 30000,
       persistEvents: false,
       debug: false,
+      disabled: false,
       ...finalConfig,
     };
+
+    if (this.config.disabled) {
+      this.log('Umami client initialized (disabled)');
+      return;
+    }
 
     this.eventQueue = new EventQueue(
       this.config.hostUrl,
@@ -62,6 +68,10 @@ export class UmamiClient {
     this.setupAppStateListener();
 
     this.log('Umami client initialized', this.config);
+  }
+
+  private isDisabled(): boolean {
+    return this.config?.disabled === true;
   }
 
   private setupAppStateListener(): void {
@@ -79,6 +89,13 @@ export class UmamiClient {
   }
 
   async trackEvent(url: string, options: TrackEventOptions = {}): Promise<void> {
+    const eventLabel = `${url}${options.eventName ? ` (${options.eventName})` : ''}`;
+
+    if (this.isDisabled()) {
+      this.log(`Skipping event (disabled): ${eventLabel}`);
+      return;
+    }
+
     if (!this.config || !this.eventQueue) {
       throw new Error('[expo-umami] Client not initialized. Call init() first.');
     }
@@ -96,7 +113,7 @@ export class UmamiClient {
       data: options.data || {},
     };
 
-    this.log(`Tracking event: ${url}${options.eventName ? ` (${options.eventName})` : ''}`, payload);
+    this.log(`Tracking event: ${eventLabel}`, payload);
 
     await this.eventQueue.enqueue({ type: 'event', payload });
   }
