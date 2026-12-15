@@ -398,6 +398,20 @@ describe('UmamiClient', () => {
       consoleSpy.mockRestore();
     });
 
+    it('should no-op identifyUser without throwing when disabled', async () => {
+      const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await client.init({ ...mockConfig, disabled: true, debug: true });
+
+      await expect(client.identifyUser('user-123')).resolves.toBeUndefined();
+      expect(consoleSpy).toHaveBeenCalledWith('[expo-umami]', 'Skipping identify (disabled)');
+      expect(client.getDistinctId()).toBeNull();
+      expect(global.fetch).not.toHaveBeenCalled();
+      expect(client.getQueueSize()).toBe(0);
+
+      consoleSpy.mockRestore();
+    });
+
     it('should not log skipped events when debug is disabled', async () => {
       const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 

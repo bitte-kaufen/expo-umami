@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { EventQueue } from '../event-queue';
 import type { UmamiBatchItem, UmamiEvent, UmamiIdentify } from '../types';
 
@@ -210,5 +211,75 @@ describe('EventQueue', () => {
         payload: expect.objectContaining({ url: '/home' }),
       },
     ]);
+  });
+
+  describe('loading persisted entries', () => {
+    const mockOkResponse = () =>
+      (global.fetch as any).mockResolvedValue({
+        ok: true,
+        json: async () => ({ size: 1, processed: 1, errors: 0 }),
+      });
+
+    const flushPersisted = async (stored: unknown) => {
+      (AsyncStorage.getItem as any).mockResolvedValueOnce(JSON.stringify(stored));
+      mockOkResponse();
+      queue = new EventQueue(mockHostUrl, mockWebsiteId, 10, 30000, true);
+      await queue.init();
+      const size = queue.getQueueSize();
+      await queue.flush();
+      const body = size > 0 ? JSON.parse((global.fetch as any).mock.calls[0][1].body) : [];
+      return { size, body };
+    };
+
+    it('should convert entries from the old { payload, timestamp } format', async () => {
+      const { size, body } = await flushPersisted([{ payload: eventPayload, timestamp: 1 }]);
+
+      expect(size).toBe(1);
+      expect(body).toEqual([{ type: 'event', payload: eventPayload }]);
+    });
+
+    it('should write converted entries back to storage on load', async () => {
+      (AsyncStorage.getItem as any).mockResolvedValueOnce(
+        JSON.stringify([{ payload: eventPayload, timestamp: 1 }, null])
+      );
+      queue = new EventQueue(mockHostUrl, mockWebsiteId, 10, 30000, true);
+      await queue.init();
+
+      const lastCall = (AsyncStorage.setItem as any).mock.calls.at(-1);
+      expect(JSON.parse(lastCall[1])).toEqual([
+        { item: { type: 'event', payload: eventPayload }, timestamp: 1 },
+      ]);
+    });
+
+    it('should load entries in the new { item, timestamp } format', async () => {
+      const { size, body } = await flushPersisted([
+        { item: identifyItem, timestamp: 1 },
+        { item: eventItem, timestamp: 2 },
+      ]);
+
+      expect(size).toBe(2);
+      expect(body).toEqual([identifyItem, eventItem]);
+    });
+
+    it('should drop malformed entries', async () => {
+      const { size, body } = await flushPersisted([
+        null,
+        'garbage',
+        { timestamp: 1 },
+        { item: { type: 'unknown', payload: {} }, timestamp: 2 },
+        { item: { type: 'event' }, timestamp: 3 },
+        { item: eventItem, timestamp: 4 },
+      ]);
+
+      expect(size).toBe(1);
+      expect(body).toEqual([eventItem]);
+    });
+
+    it('should start with an empty queue when stored data is not an array', async () => {
+      const { size } = await flushPersisted({ foo: 'bar' });
+
+      expect(size).toBe(0);
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
   });
 });

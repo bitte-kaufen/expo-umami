@@ -47,12 +47,48 @@ export class EventQueue {
     try {
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
       if (stored) {
-        this.queue = JSON.parse(stored);
+        const parsed: unknown = JSON.parse(stored);
+        const entries = Array.isArray(parsed) ? parsed : [];
+        this.queue = entries
+          .map((entry) => this.normalizeStoredEntry(entry))
+          .filter((entry): entry is QueuedBatchItem => entry !== null);
+
+        const dropped = entries.length - this.queue.length;
+        if (dropped > 0) {
+          this.log(`Dropped ${dropped} malformed persisted entries`);
+        }
+        // Write back so storage holds only entries in the current shape.
+        await this.persistQueue();
         this.log(`Loaded ${this.queue.length} persisted events`);
       }
     } catch (error) {
       this.log('Error loading persisted events:', error);
     }
+  }
+
+  // Converts stored entries to the current shape. Versions up to 0.3.0
+  // stored `{ payload, timestamp }`, where `payload` is an event.
+  private normalizeStoredEntry(entry: unknown): QueuedBatchItem | null {
+    if (!entry || typeof entry !== 'object') return null;
+
+    const { item, payload, timestamp } = entry as Record<string, any>;
+    const ts = typeof timestamp === 'number' ? timestamp : Date.now();
+
+    if (
+      item &&
+      typeof item === 'object' &&
+      (item.type === 'event' || item.type === 'identify') &&
+      item.payload &&
+      typeof item.payload === 'object'
+    ) {
+      return { item, timestamp: ts };
+    }
+
+    if (payload && typeof payload === 'object') {
+      return { item: { type: 'event', payload }, timestamp: ts };
+    }
+
+    return null;
   }
 
   private async persistQueue(): Promise<void> {

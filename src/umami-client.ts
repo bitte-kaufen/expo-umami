@@ -119,6 +119,11 @@ export class UmamiClient {
   }
 
   async identifyUser(userId: string): Promise<void> {
+    if (this.isDisabled()) {
+      this.log('Skipping identify (disabled)');
+      return;
+    }
+
     if (!this.config || !this.eventQueue) {
       throw new Error('[expo-umami] Client not initialized. Call init() first.');
     }

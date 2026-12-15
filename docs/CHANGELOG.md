@@ -8,6 +8,10 @@
 ### Changed
 - Event queue now stores typed batch items (`event` and `identify`) for Umami's `/api/batch` API
 
+### Fixed
+- Persisted events from earlier versions are converted to the new storage format on load. Malformed entries are dropped
+- `identifyUser` does nothing when the client is disabled, as `trackEvent` does
+
 ## [0.3.0] - 2026-12-14
 
 ### Added
