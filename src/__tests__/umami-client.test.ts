@@ -271,6 +271,92 @@ describe('UmamiClient', () => {
     });
   });
 
+  describe('user identification', () => {
+    beforeEach(async () => {
+      await client.init(mockConfig);
+    });
+
+    it('should enqueue an identify batch item', async () => {
+      (global.fetch as any).mockResolvedValue({
+        ok: true,
+        json: async () => ({ size: 1, processed: 1, errors: 0 }),
+      });
+
+      await client.identifyUser('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+      await client.flush();
+
+      const fetchCall = (global.fetch as any).mock.calls[0];
+      const body = JSON.parse(fetchCall[1].body);
+
+      expect(body[0]).toEqual({
+        type: 'identify',
+        payload: expect.objectContaining({
+          website: mockConfig.websiteId,
+          id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        }),
+      });
+    });
+
+    it('should attach distinct id to subsequent events', async () => {
+      (global.fetch as any).mockResolvedValue({
+        ok: true,
+        json: async () => ({ size: 2, processed: 2, errors: 0 }),
+      });
+
+      await client.identifyUser('user-123');
+      await client.trackEvent('/settings');
+      await client.flush();
+
+      const fetchCall = (global.fetch as any).mock.calls[0];
+      const body = JSON.parse(fetchCall[1].body);
+
+      expect(body[0].type).toBe('identify');
+      expect(body[1]).toEqual({
+        type: 'event',
+        payload: expect.objectContaining({
+          url: '/settings',
+          id: 'user-123',
+        }),
+      });
+    });
+
+    it('should clear distinct id on logout', async () => {
+      (global.fetch as any).mockResolvedValue({
+        ok: true,
+        json: async () => ({ size: 1, processed: 1, errors: 0 }),
+      });
+
+      await client.identifyUser('user-123');
+      await client.flush();
+      (global.fetch as any).mockClear();
+
+      client.clearUser();
+
+      await client.trackEvent('/cards');
+      await client.flush();
+
+      const fetchCall = (global.fetch as any).mock.calls[0];
+      const body = JSON.parse(fetchCall[1].body);
+
+      expect(body[0].payload.id).toBeUndefined();
+    });
+
+    it('should ignore empty user ids', async () => {
+      await client.identifyUser('   ');
+
+      expect(client.getDistinctId()).toBeNull();
+      expect(client.getQueueSize()).toBe(0);
+    });
+
+    it('should throw when identifying before initialization', async () => {
+      client.destroy();
+
+      await expect(client.identifyUser('user-123')).rejects.toThrow(
+        '[expo-umami] Client not initialized. Call init() first.'
+      );
+    });
+  });
+
   describe('disabled mode', () => {
     it('should initialize without creating a queue when disabled', async () => {
       await client.init({ ...mockConfig, disabled: true });
@@ -306,6 +392,20 @@ describe('UmamiClient', () => {
       expect(consoleSpy).toHaveBeenCalledWith('[expo-umami]', 'Umami client initialized (disabled)');
       expect(consoleSpy).toHaveBeenCalledWith('[expo-umami]', 'Skipping event (disabled): /home');
       expect(consoleSpy).toHaveBeenCalledWith('[expo-umami]', 'Skipping event (disabled): /about (click)');
+      expect(global.fetch).not.toHaveBeenCalled();
+      expect(client.getQueueSize()).toBe(0);
+
+      consoleSpy.mockRestore();
+    });
+
+    it('should no-op identifyUser without throwing when disabled', async () => {
+      const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await client.init({ ...mockConfig, disabled: true, debug: true });
+
+      await expect(client.identifyUser('user-123')).resolves.toBeUndefined();
+      expect(consoleSpy).toHaveBeenCalledWith('[expo-umami]', 'Skipping identify (disabled)');
+      expect(client.getDistinctId()).toBeNull();
       expect(global.fetch).not.toHaveBeenCalled();
       expect(client.getQueueSize()).toBe(0);
 
