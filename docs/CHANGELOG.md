@@ -1,12 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.0] - 2026-12-17
 
 ### Added
 - `identifyUser(userId)` and `clearUser()` for logged-in user tracking via Umami distinct IDs
 
 ### Changed
 - Event queue now stores typed batch items (`event` and `identify`) for Umami's `/api/batch` API
+- Events stored by earlier versions (`persistEvents`) are converted to the new format on load; malformed entries are dropped
 
 ## [0.3.0] - 2026-12-14
 
